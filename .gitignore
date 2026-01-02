@@ -1,0 +1,21 @@
+# Virtual environment
+myenv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+
+# ML model files (optional)
+*.sav
+*.pkl
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
