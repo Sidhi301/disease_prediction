@@ -1,10 +1,10 @@
 import pandas as pd
 import joblib
-from schema.user_input import userInput
+from schema.user_input import diabetes_prediction
 
-pipeline = joblib.load('model/model_predict.pkl')
+pipeline = joblib.load('model/diabetes/model_files/model_predict.pkl')
 
-def predict_diabetes(data: userInput):
+def predict_diabetes(data: diabetes_prediction):
     input_data = data.dict()
 
     columns_order = [

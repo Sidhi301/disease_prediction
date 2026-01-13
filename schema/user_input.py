@@ -1,8 +1,9 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel,Field
+from typing import Annotated,Optional
 
 app= FastAPI()
-class userInput(BaseModel):
+class diabetes_prediction(BaseModel):
     Pregnancies: int 
     Glucose: int
     BloodPressure: int
@@ -11,3 +12,19 @@ class userInput(BaseModel):
     BMI: float
     DiabetesPedigreeFunction: float
     Age: int
+
+class heart_prediction(BaseModel):
+    age:Annotated[int,Field(...,gt=0,description="age shoudl not be negative")]
+    sex:int
+    cp:int
+    trestbps:int
+    chol:int
+    fbs:int
+    restecg:int
+    thalach:int
+    exang:int
+    oldpeak:float
+    slope:int
+    ca:int
+    thal:int
+    
