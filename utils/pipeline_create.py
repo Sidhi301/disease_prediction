@@ -1,17 +1,44 @@
 import joblib
 from sklearn.pipeline import Pipeline
+import os
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def create_pipelines(disease_name):
-    scaler_path = joblib.load(f"model/{disease_name}/model_files/scaler.sav")
-    model_path=joblib.load(f"model/{disease_name}/model_files/{disease_name}.sav")
-    pipeline_path=f"model/{disease_name}/model_files/model_predict.pkl"
-    
-    #loading  the scaler and model file 
-    pipeline=Pipeline([
-        ('scaler',scaler_path),
-        ('model',model_path)])
-    
-    joblib.dump(pipeline,pipeline_path)
+    model_dir = os.path.join(BASE_DIR, "model", disease_name, "model_files")
+    pipeline_path = os.path.join(model_dir, "model_predict.pkl")
+
+    os.makedirs(model_dir, exist_ok=True)
+
+    if os.path.exists(pipeline_path):
+        print(f"✔ Pipeline already exists for {disease_name}")
+        return pipeline_path
+
+    scaler_path = os.path.join(model_dir, "scaler.sav")
+    model_path  = os.path.join(model_dir, f"{disease_name}.sav")
+
+    # Check files exist
+    if not os.path.exists(scaler_path):
+        raise FileNotFoundError(f"Scaler file not found: {scaler_path}")
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(f"Model file not found: {model_path}")
+
+    print("Loading scaler:", scaler_path)
+    print("Loading model :", model_path)
+
+    scaler = joblib.load(scaler_path)
+    model = joblib.load(model_path)
+
+    pipeline = Pipeline([
+        ("scaler", scaler),
+        ("model", model)
+    ])
+
+    joblib.dump(pipeline, pipeline_path)
+    print(f"✅ Pipeline created for {disease_name}")
+
+    return pipeline_path
+
 
 
 

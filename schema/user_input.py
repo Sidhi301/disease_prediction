@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from pydantic import BaseModel,Field
-from typing import Annotated,Optional
+from typing import Annotated,Optional,Literal
 
 app= FastAPI()
 class diabetes_prediction(BaseModel):
@@ -27,4 +27,9 @@ class heart_prediction(BaseModel):
     slope:int
     ca:int
     thal:int
-    
+class anemia_prediction(BaseModel):
+    Gender:int
+    Hemoglobin:float
+    MCH:float
+    MCHC:float
+    MCV:float

@@ -13,7 +13,7 @@ st.markdown("Predict **Diabetes** or **Heart Disease** using ML models")
 # ---------------- Disease Selector ----------------
 disease = st.selectbox(
     "Select Disease",
-    ["Diabetes", "Heart Disease"]
+    ["Diabetes", "Heart Disease","anemia"]
 )
 
 # ===================== DIABETES =====================
@@ -171,3 +171,63 @@ elif disease == "Heart Disease":
 
             except Exception as e:
                 st.error(f"Backend Error: {e}")
+    # =========================== anemia==================================
+# ===================== ANEMIA =====================
+elif disease == "anemia":
+    st.subheader("🩸 Anemia Prediction")
+    st.text("Enter Patient Details:")
+
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        gender = st.selectbox("Gender", ["Male", "Female"])
+    with col2:
+        hemoglobin = st.number_input("Hemoglobin (g/dL)")
+        mch = st.number_input("MCH (pg)")
+    with col3:
+        mchc = st.number_input("MCHC (g/dL)")
+        mcv = st.number_input("MCV (fL)")
+
+    if st.button("🔍 Predict Anemia"):
+        payload = {
+            "Gender": 0 if gender == "Male" else 1,
+            "Hemoglobin": hemoglobin,
+            "MCH": mch,
+            "MCHC": mchc,
+            "MCV": mcv
+        }
+
+        with st.spinner("Predicting..."):
+            try:
+                res = requests.post(
+                    "http://127.0.0.1:8000/predict/anemia",
+                    json=payload
+                ).json()
+
+                st.divider()
+                st.subheader("📊 Prediction Result")
+
+                if res["prediction"] == "anemia":
+                    st.error("⚠️ Patient  have Anemia")
+                else:
+                    st.success("✅ Patient is Normal")
+
+                # show probabilities if available
+                if "probability_of_anemia" in res and "probability_of_no_anemia" in res:
+                    col1, col2 = st.columns(2)
+                    col1.metric(
+                        "Anemia Probability",
+                        f"{res['probability_of_anemia']*100:.2f}%"
+                    )
+                    col2.metric(
+                        "No Anemia Probability",
+                        f"{res['probability_of_no_anemia']*100:.2f}%"
+                    )
+
+            except Exception as e:
+                st.error(f"Backend Error: {e}")
+
+        
+
+                
+
+        

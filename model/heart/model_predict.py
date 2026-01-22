@@ -1,6 +1,6 @@
 import pandas as pd 
 from schema.user_input import heart_prediction
-from utils.pipeline_create import create_pipelines
+
 
 import joblib
 
@@ -16,12 +16,12 @@ def predict_heart(data:heart_prediction):
     pred=pipeline.predict(data_frame)
     prob=pipeline.predict_proba(data_frame)
     #return alway in the dict format 
-    return{
-        "prediction":"heart disease "if pred[0] == 1 else"no heart disease",
-        "probability of no heart disease ":float(prob[0][0]),
-        "probability of  heart disease ":float(prob[0][1]),
+    return {
+    "prediction": "Heart Disease" if pred[0] == 0 else "No Heart Disease",
+    "probability_heart": float(prob[0][0]),
+    "probability_no_heart": float(prob[0][1])
+}
 
 
-    }
 
 
