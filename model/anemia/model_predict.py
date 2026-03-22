@@ -15,6 +15,14 @@ def predict_anemia(data:anemia_prediction):
 
         pred = pipeline.predict(data_frame)
         proba = pipeline.predict_proba(data_frame)
+        input_df = pd.DataFrame([[input_data[col] for col in colm]], columns=colm)
+
+        feature_impact = {
+            "Hemoglobin": 1 - (input_df["Hemoglobin"][0] / 15),
+            "MCH": 1 - (input_df["MCH"][0] / 35),
+            "MCHC": 1 - (input_df["MCHC"][0] / 36),
+            "MCV": 1 - (input_df["MCV"][0] / 100)
+        }
 
         return{
             'prediction':'anemia'if pred[0]==1 else 'no anemia',

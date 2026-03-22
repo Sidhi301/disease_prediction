@@ -1,5 +1,6 @@
 import streamlit as st
 import requests
+import pandas as pd
 
 st.set_page_config(
     page_title="Disease Prediction System",
@@ -8,17 +9,40 @@ st.set_page_config(
 )
 
 st.title("🧑‍⚕️ Disease Prediction System")
-st.markdown("Predict **Diabetes** or **Heart Disease** using ML models")
+st.markdown("Predict **Diabetes**, **Heart Disease**, or **Anemia** using ML models")
+
+BASE_URL = "http://127.0.0.1:8000"
+
+# ---------------- Helper Function ----------------
+def call_api(endpoint, payload):
+    try:
+        response = requests.post(f"{BASE_URL}{endpoint}", json=payload, timeout=10)
+
+        if response.status_code != 200:
+            try:
+                error_data = response.json()
+                return None, error_data["detail"][0]["msg"]
+            except:
+                return None, "Something went wrong"
+
+        return response.json(), None
+
+    except requests.exceptions.ConnectionError:
+        return None, "Backend not running"
+    except requests.exceptions.Timeout:
+        return None, "Server timeout"
+    except Exception as e:
+        return None, str(e)
 
 # ---------------- Disease Selector ----------------
 disease = st.selectbox(
     "Select Disease",
-    ["Diabetes", "Heart Disease","anemia"]
+    ["Diabetes", "Heart Disease", "Anemia"]
 )
 
 # ===================== DIABETES =====================
 if disease == "Diabetes":
-    st.subheader("🩸 Diabetes Prediction")
+    st.subheader(" Diabetes Prediction")
 
     col1, col2 = st.columns(2)
 
@@ -35,157 +59,158 @@ if disease == "Diabetes":
         age = st.number_input("Age", min_value=1, max_value=120)
 
     if st.button("🔍 Predict Diabetes"):
-        payload = {
-            "Pregnancies": preg,
-            "Glucose": glucose,
-            "BloodPressure": bp,
-            "SkinThickness": skin,
-            "Insulin": insulin,
-            "BMI": bmi,
-            "DiabetesPedigreeFunction": dpf,
-            "Age": age
-        }
 
-        with st.spinner("Predicting..."):
-            try:
-                res = requests.post(
-                    "http://127.0.0.1:8000/predict/diabetes",
-                    json=payload
-                ).json()
+        #  Validation
+        if age < 12 and preg > 0:
+            st.error(" Pregnancy not possible under age 12")
 
+        else:
+            payload = {
+                "Pregnancies": int(preg),
+                "Glucose": int(glucose),
+                "BloodPressure": int(bp),
+                "SkinThickness": int(skin),
+                "Insulin": int(insulin),
+                "BMI": float(bmi),
+                "DiabetesPedigreeFunction": float(dpf),
+                "Age": int(age)
+            }
+
+            res, error = call_api("/predict/diabetes", payload)
+
+            if error:
+                st.error(f" {error}")
+            else:
                 st.divider()
-                st.subheader("📊 Prediction Result")
+                st.subheader(" Prediction Result")
 
-                if res["prediction"] == "Diabetes":
-                    st.error("⚠️ High Risk of Diabetes")
+                if res.get("prediction") == "Diabetes":
+                    st.error(" High Risk of Diabetes")
                 else:
-                    st.success("✅ Low Risk of Diabetes")
+                    st.success(" Low Risk of Diabetes")
 
-                st.metric(
-                    label="Diabetes Probability",
-                    value=f"{res['probability_diabetes']*100:.2f}%"
-                )
+                st.metric("Diabetes Probability", f"{res.get('probability_diabetes',0)*100:.2f}%")
+                st.metric("No Diabetes Probability", f"{res.get('probability_no_diabetes',0)*100:.2f}%")
 
-                st.metric(
-                    label="No Diabetes Probability",
-                    value=f"{res['probability_no_diabetes']*100:.2f}%"
-                )
+                #  Explainability
+                if "feature_impact" in res:
+                    st.subheader(" Why this prediction?")
 
-            except Exception as e:
-                st.error(f"Backend Error: {e}")
+                    impact = res["feature_impact"]
 
+                    impact_df = pd.DataFrame({
+                        "Feature": list(impact.keys()),
+                        "Impact": list(impact.values())
+                    }).sort_values(by="Impact", key=abs, ascending=False)
+
+                    st.bar_chart(impact_df.set_index("Feature"))
+
+                    #  Top feature
+                    top_feature = impact_df.iloc[0]
+                    st.info(f" Most impactful feature: {top_feature['Feature']}")
+
+                    #  Factors
+                    st.subheader(" Key Factors")
+                    top_factors = impact_df.head(3)
+
+                    for _, row in top_factors.iterrows():
+                        if row["Impact"] > 0:
+                            st.write(f" {row['Feature']} increases risk")
+                        else:
+                            st.write(f" {row['Feature']} reduces risk")
+
+                    st.info("These factors are contributing to an increased risk of diabetes.")
 # ===================== HEART =====================
 elif disease == "Heart Disease":
-    st.subheader("❤️ Heart Disease Prediction")
+    st.subheader(" Heart Disease Prediction")
 
     col1, col2 = st.columns(2)
 
     with col1:
         age = st.number_input("Age", min_value=1, max_value=120)
         sex = st.selectbox("Sex", ["Male", "Female"])
-        cp = st.selectbox(
-            "Chest Pain Type",
-            ["Typical Angina", "Atypical Angina", "Non-anginal Pain", "Asymptomatic"]
-        )
+        cp = st.selectbox("Chest Pain Type",
+                          ["Typical Angina", "Atypical Angina", "Non-anginal Pain", "Asymptomatic"])
         trestbps = st.number_input("Resting Blood Pressure")
         chol = st.number_input("Cholesterol")
-        fbs = st.selectbox("Fasting Blood Sugar > 120", ["No", "Yes"])
-        restecg = st.selectbox(
-            "Resting ECG",
-            ["Normal", "ST-T Abnormality", "Left Ventricular Hypertrophy"]
-        )
 
     with col2:
-        thalach = st.number_input("Maximum Heart Rate Achieved")
-        exang = st.selectbox("Exercise Induced Angina", ["No", "Yes"])
+        thalach = st.number_input("Max Heart Rate")
+        exang = st.selectbox("Exercise Angina", ["No", "Yes"])
         oldpeak = st.number_input("ST Depression")
-        slope = st.selectbox(
-            "Slope of ST Segment",
-            ["Upsloping", "Flat", "Downsloping"]
-        )
-        ca = st.selectbox("Number of Major Vessels (0–3)", [0, 1, 2, 3])
-        thal = st.selectbox(
-            "Thalassemia",
-            ["Normal", "Fixed Defect", "Reversible Defect"]
-        )
-
-    # 🔁 Encoding (MUST MATCH TRAINING)
-    payload = {
-        "age": age,
-        "sex": 1 if sex == "Male" else 0,
-        "cp": {
-            "Typical Angina": 0,
-            "Atypical Angina": 1,
-            "Non-anginal Pain": 2,
-            "Asymptomatic": 3
-        }[cp],
-        "trestbps": trestbps,
-        "chol": chol,
-        "fbs": 1 if fbs == "Yes" else 0,
-        "restecg": {
-            "Normal": 0,
-            "ST-T Abnormality": 1,
-            "Left Ventricular Hypertrophy": 2
-        }[restecg],
-        "thalach": thalach,
-        "exang": 1 if exang == "Yes" else 0,
-        "oldpeak": oldpeak,
-        "slope": {
-            "Upsloping": 0,
-            "Flat": 1,
-            "Downsloping": 2
-        }[slope],
-        "ca": ca,
-        "thal": {
-            "Normal": 1,
-            "Fixed Defect": 2,
-            "Reversible Defect": 3
-        }[thal]
-    }
+        ca = st.selectbox("Major Vessels", [0, 1, 2, 3])
+        thal = st.selectbox("Thalassemia", ["Normal", "Fixed Defect", "Reversible Defect"])
 
     if st.button("🔍 Predict Heart Disease"):
-        with st.spinner("Predicting..."):
-            try:
-                res = requests.post(
-                    "http://127.0.0.1:8000/predict/heart",
-                    json=payload
-                ).json()
+        payload = {
+            "age": age,
+            "sex": 1 if sex == "Male" else 0,
+            "cp": ["Typical Angina", "Atypical Angina", "Non-anginal Pain", "Asymptomatic"].index(cp),
+            "trestbps": trestbps,
+            "chol": chol,
+            "fbs": 0,
+            "restecg": 0,
+            "thalach": thalach,
+            "exang": 1 if exang == "Yes" else 0,
+            "oldpeak": oldpeak,
+            "slope": 1,
+            "ca": ca,
+            "thal": {"Normal": 1, "Fixed Defect": 2, "Reversible Defect": 3}[thal]
+        }
 
-                st.divider()
-                st.subheader("📊 Prediction Result")
+        res, error = call_api("/predict/heart", payload)
+        if error:
+         st.error(f" {error}")
+        else:
+            st.divider()
+            st.subheader(" Prediction Result")
 
-                if res["prediction"] == "Heart Disease":
-                    st.error("⚠️ High Risk of Heart Disease")
-                else:
-                    st.success("✅ Low Risk of Heart Disease")
+            if res.get("prediction") == "Heart Disease":
+                st.error("High Risk of Heart Disease")
+            else:
+                st.success(" Low Risk of Heart Disease")
+            st.metric("Heart Disease Probability", f"{res.get('probability_heart',0)*100:.2f}%")
+            st.metric("No Heart Disease Probability", f"{res.get('probability_no_heart',0)*100:.2f}%")
 
-                col1, col2 = st.columns(2)
-                col1.metric(
-                    "Heart Disease Probability",
-                    f"{res['probability_heart']*100:.2f}%"
-                )
-                col2.metric(
-                    "No Heart Disease Probability",
-                    f"{res['probability_no_heart']*100:.2f}%"
-                )
+            #  Explainability
+            if "feature_impact" in res:
+                st.subheader(" Why this prediction?")
 
-            except Exception as e:
-                st.error(f"Backend Error: {e}")
-    # =========================== anemia==================================
+                impact = res["feature_impact"]
+
+                impact_df = pd.DataFrame({
+                    "Feature": list(impact.keys()),
+                    "Impact": list(impact.values())
+                }).sort_values(by="Impact", key=abs, ascending=False)
+
+                st.bar_chart(impact_df.set_index("Feature"))
+
+                #  feature
+                top_feature = impact_df.iloc[0]
+                st.info(f" Most impactful feature: {top_feature['Feature']}")
+
+                #  Top 3 factors
+                st.subheader("Key Factors")
+                top_factors = impact_df.head(3)
+
+                for _, row in top_factors.iterrows():
+                    if row["Impact"] > 0:
+                        st.write(f" {row['Feature']} increases risk")
+                    else:
+                        st.write(f" {row['Feature']} reduces risk")
+
+                st.info("These factors are contributing to your heart disease risk.")
+
+
 # ===================== ANEMIA =====================
-elif disease == "anemia":
-    st.subheader("🩸 Anemia Prediction")
-    st.text("Enter Patient Details:")
+elif disease == "Anemia":
+    st.subheader(" Anemia Prediction")
 
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        gender = st.selectbox("Gender", ["Male", "Female"])
-    with col2:
-        hemoglobin = st.number_input("Hemoglobin (g/dL)")
-        mch = st.number_input("MCH (pg)")
-    with col3:
-        mchc = st.number_input("MCHC (g/dL)")
-        mcv = st.number_input("MCV (fL)")
+    gender = st.selectbox("Gender", ["Male", "Female"])
+    hemoglobin = st.number_input("Hemoglobin")
+    mch = st.number_input("MCH")
+    mchc = st.number_input("MCHC")
+    mcv = st.number_input("MCV")
 
     if st.button("🔍 Predict Anemia"):
         payload = {
@@ -196,38 +221,44 @@ elif disease == "anemia":
             "MCV": mcv
         }
 
-        with st.spinner("Predicting..."):
-            try:
-                res = requests.post(
-                    "http://127.0.0.1:8000/predict/anemia",
-                    json=payload
-                ).json()
+        res, error = call_api("/predict/anemia", payload)
 
-                st.divider()
-                st.subheader("📊 Prediction Result")
+        if error:
+            st.error(f" {error}")
+        else:
+            st.divider()
+            st.subheader(" Prediction Result")
 
-                if res["prediction"] == "anemia":
-                    st.error("⚠️ Patient  have Anemia")
-                else:
-                    st.success("✅ Patient is Normal")
+            if res.get("prediction") == "anemia":
+                st.error(" Anemia Detected")
+            else:
+                st.success(" Normal")
 
-                # show probabilities if available
-                if "probability_of_anemia" in res and "probability_of_no_anemia" in res:
-                    col1, col2 = st.columns(2)
-                    col1.metric(
-                        "Anemia Probability",
-                        f"{res['probability_of_anemia']*100:.2f}%"
-                    )
-                    col2.metric(
-                        "No Anemia Probability",
-                        f"{res['probability_of_no_anemia']*100:.2f}%"
-                    )
+            #  Explainability
+            if "feature_impact" in res:
+                st.subheader("Why this prediction?")
 
-            except Exception as e:
-                st.error(f"Backend Error: {e}")
+                impact = res["feature_impact"]
 
-        
+                impact_df = pd.DataFrame({
+                    "Feature": list(impact.keys()),
+                    "Impact": list(impact.values())
+                }).sort_values(by="Impact", key=abs, ascending=False)
 
-                
+                st.bar_chart(impact_df.set_index("Feature"))
 
-        
+                #  Top feature
+                top_feature = impact_df.iloc[0]
+                st.info(f" Most impactful feature: {top_feature['Feature']}")
+
+                #  Top 3 factors
+                st.subheader(" Key Factors")
+                top_factors = impact_df.head(3)
+
+                for _, row in top_factors.iterrows():
+                    if row["Impact"] > 0:
+                        st.write(f" {row['Feature']} increases anemia risk")
+                    else:
+                        st.write(f"{row['Feature']} helps maintain normal levels")
+
+                st.info("These factors influenced your anemia prediction.")

@@ -9,11 +9,6 @@ from model.heart.model_predict import predict_heart
 from model.anemia.model_predict import predict_anemia
 from fastapi.responses import JSONResponse
 
-
-
-
-
-
 app = FastAPI()
 
 @app.get("/")

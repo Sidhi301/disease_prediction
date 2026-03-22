@@ -5,10 +5,12 @@ import os
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def create_pipelines(disease_name):
+    #this is used to create pipline for different disease models
+    # by this we can acces the mdoel and scalar file
     model_dir = os.path.join(BASE_DIR, "model", disease_name, "model_files")
     pipeline_path = os.path.join(model_dir, "model_predict.pkl")
 
-    os.makedirs(model_dir, exist_ok=True)
+    os.makedirs(model_dir, exist_ok=True)#creates directory if not exist
 
     if os.path.exists(pipeline_path):
         print(f"✔ Pipeline already exists for {disease_name}")
